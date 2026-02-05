@@ -5,6 +5,9 @@ import (
 	"os"
 
 	"github.com/brenzim/agentbuild/detect"
+	"github.com/brenzim/agentbuild/output"
+	"github.com/brenzim/agentbuild/parser"
+	"github.com/brenzim/agentbuild/runner"
 	"github.com/spf13/cobra"
 )
 
@@ -39,13 +42,65 @@ func runCompile(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	// TODO: T1.1/T1.2 - implement actual runner execution
-	fmt.Printf("Detected build system: %s\n", system)
-	fmt.Printf("Working directory: %s\n", workDir)
-	fmt.Printf("Command: compile\n")
-	if len(args) > 0 {
-		fmt.Printf("Extra args: %v\n", args)
+	// Create runner based on system
+	var r runner.Runner
+	switch system {
+	case detect.Maven:
+		r = runner.NewMavenRunner(workDir)
+	default:
+		fmt.Fprintf(os.Stderr, "runner not implemented for %s\n", system)
+		os.Exit(1)
 	}
+
+	// Execute
+	result, err := r.Run(runner.Compile, args)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
+	}
+
+	// Handle --verbose (raw output passthrough)
+	if flagVerbose {
+		fmt.Print(string(result.Output))
+		os.Exit(result.ExitCode)
+	}
+
+	// Parse
+	var p parser.Parser
+	switch system {
+	case detect.Maven:
+		p = parser.NewMavenParser()
+	}
+	parsed := p.Parse(result.Output, runner.Compile)
+
+	// Build result
+	status := output.StatusOK
+	if result.ExitCode != 0 {
+		status = output.StatusFail
+	}
+
+	buildResult := output.BuildResult{
+		Status:   status,
+		Command:  runner.Compile,
+		System:   system,
+		Elapsed:  result.Elapsed,
+		Warnings: countWarnings(parsed.Issues),
+		Errors:   countErrors(parsed.Issues),
+		Issues:   filterIssues(parsed.Issues, flagShowWarnings),
+		Tests:    parsed.TestResult,
+	}
+
+	// Format and output
+	var f output.Formatter
+	switch flagFormat {
+	case "text":
+		f = output.NewTextFormatter(flagMaxErrors, flagMaxTestFailures, flagShowWarnings)
+	default:
+		f = output.NewTextFormatter(flagMaxErrors, flagMaxTestFailures, flagShowWarnings)
+	}
+
+	fmt.Print(f.Format(buildResult))
+	os.Exit(result.ExitCode)
 }
 
 // resolveSystem returns the build system to use, either from --system flag

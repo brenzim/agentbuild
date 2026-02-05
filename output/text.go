@@ -37,9 +37,19 @@ func (f *TextFormatter) Format(result BuildResult) string {
 
 	if result.Tests != nil {
 		// Test output format
-		sb.WriteString(fmt.Sprintf("[%s] %s (%.1fs) | %d passed, %d failed, %d skipped\n",
-			statusIcon, result.Command, elapsed,
-			result.Tests.Passed, result.Tests.Failed, result.Tests.Skipped))
+		if result.Tests.KnownCounts {
+			sb.WriteString(fmt.Sprintf("[%s] %s (%.1fs) | %d passed, %d failed, %d skipped\n",
+				statusIcon, result.Command, elapsed,
+				result.Tests.Passed, result.Tests.Failed, result.Tests.Skipped))
+		} else {
+			// Unknown totals - only show what we know
+			sb.WriteString(fmt.Sprintf("[%s] %s (%.1fs) | tests: unknown totals",
+				statusIcon, result.Command, elapsed))
+			if len(result.Tests.Failures) > 0 {
+				sb.WriteString(fmt.Sprintf(", %d failed", len(result.Tests.Failures)))
+			}
+			sb.WriteString("\n")
+		}
 	} else {
 		// Compile/run output format
 		if result.Status == StatusFail && result.Errors > 0 {

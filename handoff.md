@@ -2,8 +2,8 @@
 
 ## Current State
 - **Phase**: 1 (MVP)
-- **Status**: T1.0 scaffold complete, ready for runner implementation
-- **Build systems**: Maven, Gradle (priority)
+- **Status**: T1.1 complete, ready for Gradle implementation
+- **Build systems**: Maven (done), Gradle (next)
 
 ## Completed
 - [x] Go module initialized (`github.com/brenzim/agentbuild`)
@@ -17,13 +17,27 @@
   - Text formatter implemented
 
 ## In Progress
-- [ ] T1.1: Maven runner + parser
+- [ ] T1.2: Gradle runner + parser
+
+## Recently Completed
+- [x] T1.1: Maven runner + parser → [Planning Doc](docs/planning/T1.1-maven-runner-parser.md)
+  - MavenRunner with wrapper detection (./mvnw, Windows .cmd/.bat)
+  - MavenParser with compilation error/warning extraction
+  - Test result parsing with pass/fail/skip counts
+  - Test failure extraction (JUnit 4 & 5, parameterized tests)
+  - KnownCounts field for unknown test totals
+  - CLI commands wired to runner/parser pipeline
+  - Code review fixes: Windows fallback, regex anchoring, spacer filtering
 
 ## Key Decisions
 - Use `./gradlew` and `./mvnw` wrappers when present
 - Support `--dir` flag (default: cwd)
 - Target JUnit 4 & 5 for test parsing
 - Buffered output parsing for MVP (streaming later)
+
+## Original Spec
+
+All features have been created based on the initial spec found at [docs/spec.md](docs/spec.md). 
 
 ## Directory Structure
 ```
@@ -36,6 +50,5 @@ docs/planning/ # Feature planning docs
 ```
 
 ## Next Steps
-1. T1.1: Implement Maven runner (execute mvn commands)
-2. T1.1: Implement Maven parser (extract errors/warnings)
-3. T1.2: Implement Gradle runner + parser
+1. T1.2: Implement Gradle runner + parser
+2. T1.3: JSON formatter

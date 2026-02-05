@@ -28,10 +28,11 @@ type TestFailure struct {
 
 // TestResult holds aggregated test execution results
 type TestResult struct {
-	Passed   int           `json:"passed"`
-	Failed   int           `json:"failed"`
-	Skipped  int           `json:"skipped"`
-	Failures []TestFailure `json:"failures,omitempty"`
+	Passed      int           `json:"passed"`
+	Failed      int           `json:"failed"`
+	Skipped     int           `json:"skipped"`
+	Failures    []TestFailure `json:"failures,omitempty"`
+	KnownCounts bool          `json:"known_counts,omitempty"` // false if counts could not be parsed
 }
 
 // ParseResult holds the parsed output from a build command

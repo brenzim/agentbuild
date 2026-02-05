@@ -125,9 +125,10 @@ func TestTextFormatter_TestFailures(t *testing.T) {
 		Command: runner.Test,
 		Elapsed: 8100 * time.Millisecond,
 		Tests: &parser.TestResult{
-			Passed:  45,
-			Failed:  2,
-			Skipped: 0,
+			Passed:      45,
+			Failed:      2,
+			Skipped:     0,
+			KnownCounts: true,
 			Failures: []parser.TestFailure{
 				{TestName: "com.example.UserServiceTest.testCreateUser", Message: "Expected: 200\nActual:   404"},
 				{TestName: "com.example.OrderServiceTest.testCheckout", Message: "java.lang.NullPointerException"},
@@ -160,9 +161,10 @@ func TestTextFormatter_TestFailureTruncation(t *testing.T) {
 		Command: runner.Test,
 		Elapsed: 5 * time.Second,
 		Tests: &parser.TestResult{
-			Passed:  10,
-			Failed:  5,
-			Skipped: 0,
+			Passed:      10,
+			Failed:      5,
+			Skipped:     0,
+			KnownCounts: true,
 			Failures: []parser.TestFailure{
 				{TestName: "Test1", Message: "failed 1"},
 				{TestName: "Test2", Message: "failed 2"},
