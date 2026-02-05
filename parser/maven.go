@@ -19,7 +19,11 @@ var (
 	warningPattern = regexp.MustCompile(`\[WARNING\]\s+(.+?):\[(\d+)(?:,(\d+))?\]\s+(.+)`)
 
 	// Test summary: Tests run: 5, Failures: 1, Errors: 2, Skipped: 1
+	// Per-class summaries have "-- in ClassName" suffix, final summary does not
 	testSummaryPattern = regexp.MustCompile(`(?:\[INFO\]|\[ERROR\])?\s*Tests run:\s*(\d+),\s*Failures:\s*(\d+),\s*Errors:\s*(\d+),\s*Skipped:\s*(\d+)`)
+
+	// Pattern to detect per-class summary (has "-- in" suffix)
+	perClassSummaryPattern = regexp.MustCompile(`--\s+in\s+\S+`)
 
 	// Failure section headers
 	failureSectionHeaders = regexp.MustCompile(`^\s*(?:\[ERROR\]\s+)?(?:Failed tests:|Failures:|Errors:)\s*$`)
@@ -54,6 +58,9 @@ func (p *MavenParser) Parse(output []byte, cmd runner.Command) ParseResult {
 	buf := make([]byte, 0, 64*1024)
 	scanner.Buffer(buf, 1024*1024) // 1MB max line length
 
+	// Track seen issues to avoid duplicates (Maven outputs errors twice)
+	seenIssues := make(map[string]bool)
+
 	var testResult *TestResult
 	if cmd == runner.Test {
 		testResult = &TestResult{
@@ -69,8 +76,8 @@ func (p *MavenParser) Parse(output []byte, cmd runner.Command) ParseResult {
 	for scanner.Scan() {
 		line := scanner.Text()
 
-		// Parse compilation errors and warnings
-		p.parseIssue(line, &result)
+		// Parse compilation errors and warnings (with deduplication)
+		p.parseIssue(line, &result, seenIssues)
 
 		// Parse test-specific output
 		if cmd == runner.Test {
@@ -82,6 +89,12 @@ func (p *MavenParser) Parse(output []byte, cmd runner.Command) ParseResult {
 					currentFailure = nil
 				}
 				inFailureSection = false
+
+				// Skip per-class summaries (have "-- in ClassName" suffix)
+				// Only use final summary lines for accurate totals
+				if perClassSummaryPattern.MatchString(line) {
+					continue
+				}
 
 				run, _ := strconv.Atoi(matches[1])
 				failures, _ := strconv.Atoi(matches[2])
@@ -189,8 +202,13 @@ func (p *MavenParser) Parse(output []byte, cmd runner.Command) ParseResult {
 	return result
 }
 
+// issueKey generates a unique key for deduplication
+func issueKey(file string, line int, message string) string {
+	return file + ":" + strconv.Itoa(line) + ":" + message
+}
+
 // parseIssue extracts errors and warnings from a line
-func (p *MavenParser) parseIssue(line string, result *ParseResult) {
+func (p *MavenParser) parseIssue(line string, result *ParseResult, seen map[string]bool) {
 	// Try error pattern
 	if matches := errorPattern.FindStringSubmatch(line); matches != nil {
 		issue := Issue{
@@ -206,7 +224,12 @@ func (p *MavenParser) parseIssue(line string, result *ParseResult) {
 				issue.Column = col
 			}
 		}
-		result.Issues = append(result.Issues, issue)
+		// Deduplicate by file:line:message
+		key := issueKey(issue.File, issue.Line, issue.Message)
+		if !seen[key] {
+			seen[key] = true
+			result.Issues = append(result.Issues, issue)
+		}
 		return
 	}
 
@@ -225,6 +248,11 @@ func (p *MavenParser) parseIssue(line string, result *ParseResult) {
 				issue.Column = col
 			}
 		}
-		result.Issues = append(result.Issues, issue)
+		// Deduplicate by file:line:message
+		key := issueKey(issue.File, issue.Line, issue.Message)
+		if !seen[key] {
+			seen[key] = true
+			result.Issues = append(result.Issues, issue)
+		}
 	}
 }

@@ -190,3 +190,65 @@ func TestTextFormatter_TestFailureTruncation(t *testing.T) {
 		t.Error("expected truncation message")
 	}
 }
+
+func TestTextFormatter_SuccessShowWarningsDetails(t *testing.T) {
+	// When ShowWarnings is true and build succeeds, warning details should be shown
+	f := NewTextFormatter(10, 5, true) // ShowWarnings = true
+	result := BuildResult{
+		Status:   StatusOK,
+		Command:  runner.Compile,
+		Elapsed:  2 * time.Second,
+		Warnings: 2,
+		Errors:   0,
+		Issues: []parser.Issue{
+			{Severity: parser.Warning, File: "Foo.java", Line: 10, Message: "deprecated API"},
+			{Severity: parser.Warning, File: "Bar.java", Line: 20, Message: "unchecked cast"},
+		},
+	}
+
+	got := f.Format(result)
+
+	// Should show [OK] status
+	if !strings.Contains(got, "[OK]") {
+		t.Error("expected [OK] in output")
+	}
+	if !strings.Contains(got, "warnings: 2") {
+		t.Error("expected 'warnings: 2' in status line")
+	}
+	// Should show warning details even on success
+	if !strings.Contains(got, "Foo.java:10") {
+		t.Error("expected first warning location in output")
+	}
+	if !strings.Contains(got, "deprecated API") {
+		t.Error("expected first warning message in output")
+	}
+	if !strings.Contains(got, "Bar.java:20") {
+		t.Error("expected second warning location in output")
+	}
+}
+
+func TestTextFormatter_SuccessNoWarningsDetails(t *testing.T) {
+	// When ShowWarnings is false, warning details should NOT be shown even if warnings exist
+	f := NewTextFormatter(10, 5, false) // ShowWarnings = false
+	result := BuildResult{
+		Status:   StatusOK,
+		Command:  runner.Compile,
+		Elapsed:  2 * time.Second,
+		Warnings: 1,
+		Errors:   0,
+		Issues: []parser.Issue{
+			{Severity: parser.Warning, File: "Foo.java", Line: 10, Message: "deprecated API"},
+		},
+	}
+
+	got := f.Format(result)
+
+	// Should show warning count in status
+	if !strings.Contains(got, "warnings: 1") {
+		t.Error("expected 'warnings: 1' in status line")
+	}
+	// Should NOT show warning details
+	if strings.Contains(got, "Foo.java:10") {
+		t.Error("warning details should not be shown when ShowWarnings is false")
+	}
+}

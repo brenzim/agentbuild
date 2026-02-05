@@ -64,9 +64,22 @@ func (f *TextFormatter) Format(result BuildResult) string {
 		}
 	}
 
+	// Show warnings if requested (regardless of success/failure)
+	if f.ShowWarnings && result.Warnings > 0 {
+		sb.WriteString("\n")
+		for _, issue := range result.Issues {
+			if issue.Severity == parser.Warning {
+				f.formatIssue(&sb, issue)
+			}
+		}
+	}
+
 	// Error details on failure
 	if result.Status == StatusFail {
-		sb.WriteString("\n")
+		// Add newline if we haven't already (from warnings)
+		if !f.ShowWarnings || result.Warnings == 0 {
+			sb.WriteString("\n")
+		}
 
 		// Show compilation errors
 		errorCount := 0
@@ -81,15 +94,6 @@ func (f *TextFormatter) Format(result BuildResult) string {
 				}
 				f.formatIssue(&sb, issue)
 				errorCount++
-			}
-		}
-
-		// Show warnings if requested
-		if f.ShowWarnings {
-			for _, issue := range result.Issues {
-				if issue.Severity == parser.Warning {
-					f.formatIssue(&sb, issue)
-				}
 			}
 		}
 

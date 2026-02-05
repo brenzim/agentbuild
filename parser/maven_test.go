@@ -367,3 +367,87 @@ func TestMavenParser_FailureMessageContainsResults(t *testing.T) {
 		t.Errorf("unexpected second message: %s", result.TestResult.Failures[1].Message)
 	}
 }
+
+func TestMavenParser_PerClassSummarySkipped(t *testing.T) {
+	// Per-class summaries (with "-- in ClassName" suffix) should be skipped
+	// Only the final summary line should be counted
+	output := `[INFO] Running com.example.AppTest
+[ERROR] Tests run: 6, Failures: 1, Errors: 0, Skipped: 1, Time elapsed: 0.024 s <<< FAILURE! -- in com.example.AppTest
+[INFO] Running com.example.HelperTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.example.HelperTest
+[INFO] Results:
+[ERROR] Tests run: 8, Failures: 1, Errors: 0, Skipped: 1`
+
+	p := NewMavenParser()
+	result := p.Parse([]byte(output), runner.Test)
+
+	if result.TestResult == nil {
+		t.Fatal("expected TestResult, got nil")
+	}
+
+	// Should use only final summary: 8 run, 1 fail, 0 error, 1 skip
+	// Passed = 8 - 1 - 0 - 1 = 6
+	if result.TestResult.Passed != 6 {
+		t.Errorf("expected 6 passed (from final summary only), got %d", result.TestResult.Passed)
+	}
+	if result.TestResult.Failed != 1 {
+		t.Errorf("expected 1 failed, got %d", result.TestResult.Failed)
+	}
+	if result.TestResult.Skipped != 1 {
+		t.Errorf("expected 1 skipped, got %d", result.TestResult.Skipped)
+	}
+}
+
+func TestMavenParser_ErrorDeduplication(t *testing.T) {
+	// Maven outputs errors twice (compiler output + summary)
+	// Parser should deduplicate by file:line:message
+	output := `[INFO] --- maven-compiler-plugin:3.8.1:compile (default-compile) @ myapp ---
+[ERROR] /path/to/File.java:[10,5] cannot find symbol
+[ERROR] /path/to/File.java:[20,3] incompatible types
+[ERROR] /path/to/File.java:[10,5] cannot find symbol
+[ERROR]   symbol: variable foo
+[ERROR] /path/to/File.java:[20,3] incompatible types
+[INFO] BUILD FAILURE`
+
+	p := NewMavenParser()
+	result := p.Parse([]byte(output), runner.Compile)
+
+	// Should have only 2 unique errors (deduplicated)
+	if len(result.Issues) != 2 {
+		t.Fatalf("expected 2 deduplicated issues, got %d", len(result.Issues))
+	}
+
+	// First error
+	if result.Issues[0].Line != 10 {
+		t.Errorf("expected first error on line 10, got %d", result.Issues[0].Line)
+	}
+	if result.Issues[0].Message != "cannot find symbol" {
+		t.Errorf("unexpected first message: %s", result.Issues[0].Message)
+	}
+
+	// Second error
+	if result.Issues[1].Line != 20 {
+		t.Errorf("expected second error on line 20, got %d", result.Issues[1].Line)
+	}
+	if result.Issues[1].Message != "incompatible types" {
+		t.Errorf("unexpected second message: %s", result.Issues[1].Message)
+	}
+}
+
+func TestMavenParser_WarningDeduplication(t *testing.T) {
+	// Warnings should also be deduplicated
+	output := `[WARNING] /path/to/File.java:[10,1] deprecated API usage
+[WARNING] /path/to/File.java:[10,1] deprecated API usage
+[INFO] BUILD SUCCESS`
+
+	p := NewMavenParser()
+	result := p.Parse([]byte(output), runner.Compile)
+
+	if len(result.Issues) != 1 {
+		t.Fatalf("expected 1 deduplicated warning, got %d", len(result.Issues))
+	}
+
+	if result.Issues[0].Severity != Warning {
+		t.Errorf("expected Warning severity, got %s", result.Issues[0].Severity)
+	}
+}

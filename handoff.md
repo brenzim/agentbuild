@@ -52,3 +52,8 @@ docs/planning/ # Feature planning docs
 ## Next Steps
 1. T1.2: Implement Gradle runner + parser
 2. T1.3: JSON formatter
+
+## Testing
+- Unit tests: `go test ./...`
+- Integration tests (Maven required): `go test -tags=integration ./integration`
+  - Integration tests are build-tagged and excluded from default `go test ./...`
